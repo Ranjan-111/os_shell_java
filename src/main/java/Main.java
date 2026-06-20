@@ -92,23 +92,33 @@ public class Main {
         StringBuilder current = new StringBuilder();
         boolean inSingleQuote = false;
         boolean inDoubleQuote = false;
+        boolean escaped = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
             if (inSingleQuote) {
+                // Inside single quotes: everything is literal, no escaping
                 if (c == '\'') {
                     inSingleQuote = false;
                 } else {
                     current.append(c);
                 }
             } else if (inDoubleQuote) {
+                // Inside double quotes: spaces are preserved, ' is literal
+                // (backslash handling inside double quotes comes in a later stage)
                 if (c == '"') {
                     inDoubleQuote = false;
                 } else {
                     current.append(c);
                 }
+            } else if (escaped) {
+                // Previous char was \: treat this char literally
+                current.append(c);
+                escaped = false;
             } else {
-                if (c == '\'') {
+                if (c == '\\') {
+                    escaped = true;        // next char will be literal
+                } else if (c == '\'') {
                     inSingleQuote = true;
                 } else if (c == '"') {
                     inDoubleQuote = true;
