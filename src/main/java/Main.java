@@ -35,7 +35,19 @@ public class Main {
                         }
                     }
                 }
-                default -> System.out.println(cmd + ": command not found");
+                default -> {
+                    String execPath = findInPath(cmd);
+                    if (execPath != null) {
+                        // Build the full command with arguments
+                        String[] cmdArray = input.split(" ");
+                        ProcessBuilder pb = new ProcessBuilder(cmdArray);
+                        pb.inheritIO();
+                        Process process = pb.start();
+                        process.waitFor();
+                    } else {
+                        System.out.println(cmd + ": command not found");
+                    }
+                }
             }
         }
     }
