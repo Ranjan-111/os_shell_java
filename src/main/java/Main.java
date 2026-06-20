@@ -366,7 +366,7 @@ public class Main {
     }
 
     private static String findInPath(String cmd) {
-        if (cmd.contains("/") || cmd.contains("\\")) {
+        if (cmd.contains("/")) {
             File f = new File(cmd);
             if (!f.isAbsolute()) {
                 f = new File(System.getProperty("user.dir"), cmd);
