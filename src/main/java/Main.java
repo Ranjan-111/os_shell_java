@@ -88,14 +88,19 @@ public class Main {
                     case "echo" -> System.out.println(String.join(" ", cmdArgs));
                     case "pwd" -> System.out.println(currentDir);
                     case "jobs" -> {
+                        // Collect alive jobs (already in job-number order)
+                        List<Job> running = new ArrayList<>();
                         for (Job job : bgJobs) {
-                            if (job.process().isAlive()) {
-                                // Format: [N]+  Running                 cmd &
-                                // Status field is padded to 24 chars total
-                                System.out.println("[" + job.num() + "]+  "
-                                    + String.format("%-24s", "Running")
-                                    + job.command() + " &");
-                            }
+                            if (job.process().isAlive()) running.add(job);
+                        }
+                        int n = running.size();
+                        for (int i = 0; i < n; i++) {
+                            Job job = running.get(i);
+                            // + = most recent, - = second most recent, ' ' = others
+                            char marker = (i == n - 1) ? '+' : (i == n - 2) ? '-' : ' ';
+                            System.out.println("[" + job.num() + "]" + marker + "  "
+                                + String.format("%-24s", "Running")
+                                + job.command() + " &");
                         }
                     }
                     case "cd" -> {
