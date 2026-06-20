@@ -10,7 +10,11 @@ public class Main {
             if (input.equals("exit") || input.equals("exit 0")) {
                 System.exit(0);
             }
-            System.out.println(input + ": command not found");
+            if (input.startsWith("echo ")) {
+                System.out.println(input.substring(5));
+            } else {
+                System.out.println(input + ": command not found");
+            }
         }
     }
 }
