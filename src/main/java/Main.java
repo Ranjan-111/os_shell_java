@@ -26,6 +26,7 @@ public class Main {
             String stdoutFile = null;
             boolean appendStdout = false;
             String stderrFile = null;
+            boolean appendStderr = false;
             List<String> cmdTokens = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 String t = tokens.get(i);
@@ -37,6 +38,10 @@ public class Main {
                     appendStdout = true;
                 } else if (t.equals("2>") && i + 1 < tokens.size()) {
                     stderrFile = tokens.get(++i);
+                    appendStderr = false;
+                } else if (t.equals("2>>") && i + 1 < tokens.size()) {
+                    stderrFile = tokens.get(++i);
+                    appendStderr = true;
                 } else {
                     cmdTokens.add(t);
                 }
@@ -56,7 +61,7 @@ public class Main {
             if (stderrFile != null) {
                 File errFile = new File(stderrFile);
                 if (!errFile.isAbsolute()) errFile = new File(currentDir, stderrFile);
-                System.setErr(new PrintStream(errFile));
+                System.setErr(new PrintStream(new FileOutputStream(errFile, appendStderr)));
             }
 
             try {
@@ -120,7 +125,9 @@ public class Main {
                             if (stderrFile != null) {
                                 File errFile = new File(stderrFile);
                                 if (!errFile.isAbsolute()) errFile = new File(currentDir, stderrFile);
-                                pb.redirectError(errFile);
+                                pb.redirectError(appendStderr
+                                    ? ProcessBuilder.Redirect.appendTo(errFile)
+                                    : ProcessBuilder.Redirect.to(errFile));
                             } else {
                                 pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             }
