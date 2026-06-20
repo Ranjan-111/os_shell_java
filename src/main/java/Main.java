@@ -95,26 +95,67 @@ public class Main {
                     }
                     if (!seg.isEmpty()) segments.add(seg);
 
-                    List<ProcessBuilder> pbs = new ArrayList<>();
+                    // Check if every segment has a valid command
+                    boolean anyCommandNotFound = false;
                     for (List<String> s : segments) {
-                        ProcessBuilder pb = new ProcessBuilder(s);
-                        pb.directory(new File(currentDir));
-                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                        pbs.add(pb);
+                        if (s.isEmpty()) continue;
+                        String segmentCmd = s.get(0);
+                        if (findInPath(segmentCmd) == null) {
+                            System.out.println(segmentCmd + ": command not found");
+                            anyCommandNotFound = true;
+                            break;
+                        }
                     }
-                    // Apply stdout redirect to the last command in the pipeline
-                    ProcessBuilder lastPb = pbs.get(pbs.size() - 1);
-                    if (stdoutFile != null) {
-                        File outFile = new File(stdoutFile);
-                        if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
-                        lastPb.redirectOutput(appendStdout
-                            ? ProcessBuilder.Redirect.appendTo(outFile)
-                            : ProcessBuilder.Redirect.to(outFile));
+
+                    if (!anyCommandNotFound && !segments.isEmpty()) {
+                        List<ProcessBuilder> pbs = new ArrayList<>();
+                        for (List<String> s : segments) {
+                            ProcessBuilder pb = new ProcessBuilder(s);
+                            pb.directory(new File(currentDir));
+                            if (stderrFile != null) {
+                                File errFile = new File(stderrFile);
+                                if (!errFile.isAbsolute()) errFile = new File(currentDir, stderrFile);
+                                pb.redirectError(appendStderr
+                                    ? ProcessBuilder.Redirect.appendTo(errFile)
+                                    : ProcessBuilder.Redirect.to(errFile));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            pbs.add(pb);
+                        }
+
+                        // The first command in the pipeline inherits stdin
+                        pbs.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+                        // Apply stdout redirect to the last command in the pipeline
+                        ProcessBuilder lastPb = pbs.get(pbs.size() - 1);
+                        if (stdoutFile != null) {
+                            File outFile = new File(stdoutFile);
+                            if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
+                            lastPb.redirectOutput(appendStdout
+                                ? ProcessBuilder.Redirect.appendTo(outFile)
+                                : ProcessBuilder.Redirect.to(outFile));
+                        } else {
+                            lastPb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        // startPipeline wires each process's stdout to the next's stdin
+                        List<Process> procs = ProcessBuilder.startPipeline(pbs);
+
+                        if (background) {
+                            // Recycle: use max existing job num + 1, or 1 if table is empty
+                            int maxNum = 0;
+                            for (Job j : bgJobs) if (j.num() > maxNum) maxNum = j.num();
+                            int jobNum = maxNum + 1;
+                            String cmdStr = String.join(" ", cmdTokens);
+                            Process lastProc = procs.get(procs.size() - 1);
+                            bgJobs.add(new Job(jobNum, lastProc, cmdStr));
+                            originalOut.println("[" + jobNum + "] " + lastProc.pid());
+                        } else {
+                            // Wait for the last process (it finishes when its input is exhausted)
+                            procs.get(procs.size() - 1).waitFor();
+                        }
                     }
-                    // startPipeline wires each process's stdout to the next's stdin
-                    List<Process> procs = ProcessBuilder.startPipeline(pbs);
-                    // Wait for the last process (it finishes when its input is exhausted)
-                    procs.get(procs.size() - 1).waitFor();
                 } else {
                 switch (cmd) {
                     case "exit" -> {
@@ -220,7 +261,7 @@ public class Main {
                     }
                 }
                 } // end else (non-pipeline)
-            } } finally {
+            } finally {
                 // Restore System.out/err if we redirected them
                 if (stdoutFile != null) {
                     System.out.flush();
@@ -325,6 +366,16 @@ public class Main {
     }
 
     private static String findInPath(String cmd) {
+        if (cmd.contains("/") || cmd.contains("\\")) {
+            File f = new File(cmd);
+            if (!f.isAbsolute()) {
+                f = new File(System.getProperty("user.dir"), cmd);
+            }
+            if (f.isFile() && f.canExecute()) {
+                return f.getAbsolutePath();
+            }
+            return null;
+        }
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null || pathEnv.isEmpty()) return null;
         for (String dir : pathEnv.split(File.pathSeparator)) {
