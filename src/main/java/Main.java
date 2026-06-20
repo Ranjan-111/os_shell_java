@@ -1,3 +1,4 @@
+import java.io.File;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -22,14 +23,32 @@ public class Main {
                 }
                 case "echo" -> System.out.println(rest);
                 case "type" -> {
-                    if (BUILTINS.contains(rest)) {
-                        System.out.println(rest + " is a shell builtin");
+                    String arg = rest.trim();
+                    if (BUILTINS.contains(arg)) {
+                        System.out.println(arg + " is a shell builtin");
                     } else {
-                        System.out.println(rest + ": not found");
+                        String path = findInPath(arg);
+                        if (path != null) {
+                            System.out.println(arg + " is " + path);
+                        } else {
+                            System.out.println(arg + ": not found");
+                        }
                     }
                 }
                 default -> System.out.println(cmd + ": command not found");
             }
         }
+    }
+
+    private static String findInPath(String cmd) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv == null || pathEnv.isEmpty()) return null;
+        for (String dir : pathEnv.split(File.pathSeparator)) {
+            File file = new File(dir, cmd);
+            if (file.isFile() && file.canExecute()) {
+                return file.getAbsolutePath();
+            }
+        }
+        return null;
     }
 }
