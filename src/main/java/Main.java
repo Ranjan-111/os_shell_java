@@ -170,7 +170,10 @@ public class Main {
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
                             if (background) {
-                                int jobNum = ++jobCounter;
+                                // Recycle: use max existing job num + 1, or 1 if table is empty
+                                int maxNum = 0;
+                                for (Job j : bgJobs) if (j.num() > maxNum) maxNum = j.num();
+                                int jobNum = maxNum + 1;
                                 String cmdStr = String.join(" ", cmdTokens);
                                 bgJobs.add(new Job(jobNum, process, cmdStr));
                                 originalOut.println("[" + jobNum + "] " + process.pid());
