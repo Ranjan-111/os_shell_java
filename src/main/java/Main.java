@@ -82,6 +82,40 @@ public class Main {
             }
 
             try {
+                if (cmdTokens.contains("|")) {
+                    // Pipeline: split on | and connect stdout → stdin through a pipe
+                    List<List<String>> segments = new ArrayList<>();
+                    List<String> seg = new ArrayList<>();
+                    for (String t : cmdTokens) {
+                        if (t.equals("|")) {
+                            if (!seg.isEmpty()) { segments.add(seg); seg = new ArrayList<>(); }
+                        } else {
+                            seg.add(t);
+                        }
+                    }
+                    if (!seg.isEmpty()) segments.add(seg);
+
+                    List<ProcessBuilder> pbs = new ArrayList<>();
+                    for (List<String> s : segments) {
+                        ProcessBuilder pb = new ProcessBuilder(s);
+                        pb.directory(new File(currentDir));
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        pbs.add(pb);
+                    }
+                    // Apply stdout redirect to the last command in the pipeline
+                    ProcessBuilder lastPb = pbs.get(pbs.size() - 1);
+                    if (stdoutFile != null) {
+                        File outFile = new File(stdoutFile);
+                        if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
+                        lastPb.redirectOutput(appendStdout
+                            ? ProcessBuilder.Redirect.appendTo(outFile)
+                            : ProcessBuilder.Redirect.to(outFile));
+                    }
+                    // startPipeline wires each process's stdout to the next's stdin
+                    List<Process> procs = ProcessBuilder.startPipeline(pbs);
+                    // Wait for the last process (it finishes when its input is exhausted)
+                    procs.get(procs.size() - 1).waitFor();
+                } else {
                 switch (cmd) {
                     case "exit" -> {
                         int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0).trim());
@@ -159,7 +193,7 @@ public class Main {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             if (stderrFile != null) {
-                                File errFile = new File(stderrFile);
+                                File errFile = new File(stderrFile);;
                                 if (!errFile.isAbsolute()) errFile = new File(currentDir, stderrFile);
                                 pb.redirectError(appendStderr
                                     ? ProcessBuilder.Redirect.appendTo(errFile)
@@ -185,7 +219,8 @@ public class Main {
                         }
                     }
                 }
-            } finally {
+                } // end else (non-pipeline)
+            } } finally {
                 // Restore System.out/err if we redirected them
                 if (stdoutFile != null) {
                     System.out.flush();
