@@ -13,6 +13,7 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         // Track CWD manually since Java can't change the OS-level working directory
         String currentDir = System.getProperty("user.dir");
+        int jobCounter = 0; // tracks background job numbers
 
         while (true) {
             System.out.print("$ ");
@@ -49,6 +50,16 @@ public class Main {
 
             String cmd = cmdTokens.isEmpty() ? "" : cmdTokens.get(0);
             List<String> cmdArgs = cmdTokens.size() > 1 ? cmdTokens.subList(1, cmdTokens.size()) : List.of();
+
+            // Check for background execution (&) as last token
+            boolean background = false;
+            if (!cmdTokens.isEmpty() && cmdTokens.get(cmdTokens.size() - 1).equals("&")) {
+                cmdTokens = new ArrayList<>(cmdTokens); // make mutable copy
+                cmdTokens.remove(cmdTokens.size() - 1);
+                background = true;
+                cmd = cmdTokens.isEmpty() ? "" : cmdTokens.get(0);
+                cmdArgs = cmdTokens.size() > 1 ? cmdTokens.subList(1, cmdTokens.size()) : List.of();
+            }
 
             // Set up stdout/stderr redirection for builtins
             PrintStream originalOut = System.out;
@@ -134,7 +145,12 @@ public class Main {
                             }
                             pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
-                            process.waitFor();
+                            if (background) {
+                                int jobNum = ++jobCounter;
+                                originalOut.println("[" + jobNum + "] " + process.pid());
+                            } else {
+                                process.waitFor();
+                            }
                         } else {
                             System.out.println(cmd + ": command not found");
                         }
