@@ -7,7 +7,7 @@ import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-    private static final Set<String> BUILTINS = Set.of("echo", "exit", "type", "pwd", "cd");
+    private static final Set<String> BUILTINS = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -72,6 +72,7 @@ public class Main {
                     }
                     case "echo" -> System.out.println(String.join(" ", cmdArgs));
                     case "pwd" -> System.out.println(currentDir);
+                    case "jobs" -> { /* no background jobs yet — produce no output */ }
                     case "cd" -> {
                         String target = cmdArgs.isEmpty() ? "~" : cmdArgs.get(0);
                         String originalTarget = target;
