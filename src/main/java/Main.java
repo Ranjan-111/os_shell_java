@@ -1,4 +1,5 @@
 import java.io.File;
+ import java.io.FileOutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,12 +24,17 @@ public class Main {
 
             // Extract stdout/stderr redirections from token list
             String stdoutFile = null;
+            boolean appendStdout = false;
             String stderrFile = null;
             List<String> cmdTokens = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 String t = tokens.get(i);
                 if ((t.equals(">") || t.equals("1>")) && i + 1 < tokens.size()) {
                     stdoutFile = tokens.get(++i);
+                    appendStdout = false;
+                } else if ((t.equals(">>") || t.equals("1>>")) && i + 1 < tokens.size()) {
+                    stdoutFile = tokens.get(++i);
+                    appendStdout = true;
                 } else if (t.equals("2>") && i + 1 < tokens.size()) {
                     stderrFile = tokens.get(++i);
                 } else {
@@ -45,7 +51,7 @@ public class Main {
             if (stdoutFile != null) {
                 File outFile = new File(stdoutFile);
                 if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
-                System.setOut(new PrintStream(outFile));
+                System.setOut(new PrintStream(new FileOutputStream(outFile, appendStdout)));
             }
             if (stderrFile != null) {
                 File errFile = new File(stderrFile);
@@ -105,7 +111,9 @@ public class Main {
                             if (stdoutFile != null) {
                                 File outFile = new File(stdoutFile);
                                 if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
-                                pb.redirectOutput(outFile);
+                                pb.redirectOutput(appendStdout
+                                    ? ProcessBuilder.Redirect.appendTo(outFile)
+                                    : ProcessBuilder.Redirect.to(outFile));
                             } else {
                                 pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
