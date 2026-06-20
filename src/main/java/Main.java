@@ -3,7 +3,7 @@ import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-    private static final Set<String> BUILTINS = Set.of("echo", "exit", "type");
+    private static final Set<String> BUILTINS = Set.of("echo", "exit", "type", "pwd");
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -22,6 +22,7 @@ public class Main {
                     System.exit(code);
                 }
                 case "echo" -> System.out.println(rest);
+                case "pwd" -> System.out.println(System.getProperty("user.dir"));
                 case "type" -> {
                     String arg = rest.trim();
                     if (BUILTINS.contains(arg)) {
