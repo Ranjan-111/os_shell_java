@@ -82,10 +82,11 @@ public class Main {
     }
 
     /**
-     * Parses a shell command line into tokens, handling single quotes.
-     * - Single-quoted content is treated literally (spaces preserved, no special chars).
+     * Parses a shell command line into tokens, handling single/double quotes and backslash escaping.
+     * - Single-quoted content is treated entirely literally (no escaping).
+     * - Double-quoted content preserves spaces; \\ and \" are the only escape sequences.
+     * - Outside quotes: \ escapes the next character literally.
      * - Adjacent quoted/unquoted segments are concatenated into one token.
-     * - Whitespace outside quotes is a delimiter (collapsed).
      */
     private static List<String> parseArgs(String input) {
         List<String> args = new ArrayList<>();
@@ -104,9 +105,21 @@ public class Main {
                     current.append(c);
                 }
             } else if (inDoubleQuote) {
-                // Inside double quotes: spaces are preserved, ' is literal
-                // (backslash handling inside double quotes comes in a later stage)
-                if (c == '"') {
+                // Inside double quotes: \\ → \, \" → ", all other \ sequences keep the \
+                if (c == '\\') {
+                    // peek at next char
+                    if (i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+                        if (next == '\\' || next == '"') {
+                            current.append(next);
+                            i++; // consume next char
+                        } else {
+                            current.append(c); // keep the backslash literally
+                        }
+                    } else {
+                        current.append(c);
+                    }
+                } else if (c == '"') {
                     inDoubleQuote = false;
                 } else {
                     current.append(c);
