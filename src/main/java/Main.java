@@ -88,20 +88,23 @@ public class Main {
                     case "echo" -> System.out.println(String.join(" ", cmdArgs));
                     case "pwd" -> System.out.println(currentDir);
                     case "jobs" -> {
-                        // Collect alive jobs (already in job-number order)
-                        List<Job> running = new ArrayList<>();
-                        for (Job job : bgJobs) {
-                            if (job.process().isAlive()) running.add(job);
-                        }
-                        int n = running.size();
-                        for (int i = 0; i < n; i++) {
-                            Job job = running.get(i);
+                        // Show all tracked jobs; assign markers by position in the full list
+                        List<Job> toRemove = new ArrayList<>();
+                        int total = bgJobs.size();
+                        for (int i = 0; i < total; i++) {
+                            Job job = bgJobs.get(i);
+                            boolean alive = job.process().isAlive();
                             // + = most recent, - = second most recent, ' ' = others
-                            char marker = (i == n - 1) ? '+' : (i == n - 2) ? '-' : ' ';
+                            char marker = (i == total - 1) ? '+' : (i == total - 2) ? '-' : ' ';
+                            String status = alive ? "Running" : "Done";
+                            String suffix = alive ? " &" : "";
                             System.out.println("[" + job.num() + "]" + marker + "  "
-                                + String.format("%-24s", "Running")
-                                + job.command() + " &");
+                                + String.format("%-24s", status)
+                                + job.command() + suffix);
+                            if (!alive) toRemove.add(job);
                         }
+                        // Reap completed jobs — remove from table after display
+                        bgJobs.removeAll(toRemove);
                     }
                     case "cd" -> {
                         String target = cmdArgs.isEmpty() ? "~" : cmdArgs.get(0);
