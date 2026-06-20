@@ -9,11 +9,15 @@ import java.util.Set;
 public class Main {
     private static final Set<String> BUILTINS = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
 
+    /** Holds info about a running background job. */
+    record Job(int num, Process process, String command) {}
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         // Track CWD manually since Java can't change the OS-level working directory
         String currentDir = System.getProperty("user.dir");
-        int jobCounter = 0; // tracks background job numbers
+        int jobCounter = 0;                      // monotonically-increasing job number
+        List<Job> bgJobs = new ArrayList<>();   // live background jobs
 
         while (true) {
             System.out.print("$ ");
@@ -83,7 +87,17 @@ public class Main {
                     }
                     case "echo" -> System.out.println(String.join(" ", cmdArgs));
                     case "pwd" -> System.out.println(currentDir);
-                    case "jobs" -> { /* no background jobs yet — produce no output */ }
+                    case "jobs" -> {
+                        for (Job job : bgJobs) {
+                            if (job.process().isAlive()) {
+                                // Format: [N]+  Running                 cmd &
+                                // Status field is padded to 24 chars total
+                                System.out.println("[" + job.num() + "]+  "
+                                    + String.format("%-24s", "Running")
+                                    + job.command() + " &");
+                            }
+                        }
+                    }
                     case "cd" -> {
                         String target = cmdArgs.isEmpty() ? "~" : cmdArgs.get(0);
                         String originalTarget = target;
@@ -147,6 +161,8 @@ public class Main {
                             Process process = pb.start();
                             if (background) {
                                 int jobNum = ++jobCounter;
+                                String cmdStr = String.join(" ", cmdTokens);
+                                bgJobs.add(new Job(jobNum, process, cmdStr));
                                 originalOut.println("[" + jobNum + "] " + process.pid());
                             } else {
                                 process.waitFor();
