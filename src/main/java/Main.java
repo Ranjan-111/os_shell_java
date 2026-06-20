@@ -1,4 +1,6 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -12,22 +14,25 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            String input = scanner.nextLine().trim();
-            if (input.isEmpty()) continue;
+            String input = scanner.nextLine();
+            if (input.trim().isEmpty()) continue;
 
-            String[] parts = input.split(" ", 2);
-            String cmd = parts[0];
-            String rest = parts.length > 1 ? parts[1] : "";
+            List<String> tokens = parseArgs(input);
+            if (tokens.isEmpty()) continue;
+
+            String cmd = tokens.get(0);
+            List<String> cmdArgs = tokens.subList(1, tokens.size());
 
             switch (cmd) {
                 case "exit" -> {
-                    int code = rest.isEmpty() ? 0 : Integer.parseInt(rest.trim());
+                    int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0).trim());
                     System.exit(code);
                 }
-                case "echo" -> System.out.println(rest);
+                case "echo" -> System.out.println(String.join(" ", cmdArgs));
                 case "pwd" -> System.out.println(currentDir);
                 case "cd" -> {
-                    String target = rest.trim();
+                    String target = cmdArgs.isEmpty() ? "~" : cmdArgs.get(0);
+                    String originalTarget = target;
                     // Handle ~ as home directory
                     if (target.equals("~") || target.isEmpty()) {
                         target = System.getenv("HOME");
@@ -44,11 +49,11 @@ public class Main {
                         currentDir = dir.getAbsolutePath();
                         System.setProperty("user.dir", currentDir);
                     } else {
-                        System.out.println("cd: " + target + ": No such file or directory");
+                        System.out.println("cd: " + originalTarget + ": No such file or directory");
                     }
                 }
                 case "type" -> {
-                    String arg = rest.trim();
+                    String arg = cmdArgs.isEmpty() ? "" : cmdArgs.get(0);
                     if (BUILTINS.contains(arg)) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
@@ -63,8 +68,7 @@ public class Main {
                 default -> {
                     String execPath = findInPath(cmd);
                     if (execPath != null) {
-                        String[] cmdArray = input.split(" ");
-                        ProcessBuilder pb = new ProcessBuilder(cmdArray);
+                        ProcessBuilder pb = new ProcessBuilder(tokens);
                         pb.inheritIO();
                         pb.directory(new File(currentDir));
                         Process process = pb.start();
@@ -75,6 +79,44 @@ public class Main {
                 }
             }
         }
+    }
+
+    /**
+     * Parses a shell command line into tokens, handling single quotes.
+     * - Single-quoted content is treated literally (spaces preserved, no special chars).
+     * - Adjacent quoted/unquoted segments are concatenated into one token.
+     * - Whitespace outside quotes is a delimiter (collapsed).
+     */
+    private static List<String> parseArgs(String input) {
+        List<String> args = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inSingleQuote = false;
+
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (inSingleQuote) {
+                if (c == '\'') {
+                    inSingleQuote = false;
+                } else {
+                    current.append(c);
+                }
+            } else {
+                if (c == '\'') {
+                    inSingleQuote = true;
+                } else if (c == ' ' || c == '\t') {
+                    if (current.length() > 0) {
+                        args.add(current.toString());
+                        current.setLength(0);
+                    }
+                } else {
+                    current.append(c);
+                }
+            }
+        }
+        if (current.length() > 0) {
+            args.add(current.toString());
+        }
+        return args;
     }
 
     private static String findInPath(String cmd) {
