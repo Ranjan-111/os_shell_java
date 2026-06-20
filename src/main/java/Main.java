@@ -20,6 +20,8 @@ public class Main {
         List<Job> bgJobs = new ArrayList<>();   // live background jobs
 
         while (true) {
+            // Auto-reap completed background jobs before each prompt
+            reapDoneJobs(bgJobs, System.out);
             System.out.print("$ ");
             String input = scanner.nextLine();
             if (input.trim().isEmpty()) continue;
@@ -88,23 +90,17 @@ public class Main {
                     case "echo" -> System.out.println(String.join(" ", cmdArgs));
                     case "pwd" -> System.out.println(currentDir);
                     case "jobs" -> {
-                        // Show all tracked jobs; assign markers by position in the full list
-                        List<Job> toRemove = new ArrayList<>();
+                        // Reap any done jobs first (they'll be printed as Done + removed)
+                        reapDoneJobs(bgJobs, System.out);
+                        // Then list remaining alive jobs
                         int total = bgJobs.size();
                         for (int i = 0; i < total; i++) {
                             Job job = bgJobs.get(i);
-                            boolean alive = job.process().isAlive();
-                            // + = most recent, - = second most recent, ' ' = others
                             char marker = (i == total - 1) ? '+' : (i == total - 2) ? '-' : ' ';
-                            String status = alive ? "Running" : "Done";
-                            String suffix = alive ? " &" : "";
                             System.out.println("[" + job.num() + "]" + marker + "  "
-                                + String.format("%-24s", status)
-                                + job.command() + suffix);
-                            if (!alive) toRemove.add(job);
+                                + String.format("%-24s", "Running")
+                                + job.command() + " &");
                         }
-                        // Reap completed jobs — remove from table after display
-                        bgJobs.removeAll(toRemove);
                     }
                     case "cd" -> {
                         String target = cmdArgs.isEmpty() ? "~" : cmdArgs.get(0);
@@ -192,6 +188,26 @@ public class Main {
                 }
             }
         }
+    }
+
+    /**
+     * Prints Done lines for any completed background jobs and removes them from the table.
+     * Markers are assigned by position in the current bgJobs list.
+     */
+    private static void reapDoneJobs(List<Job> bgJobs, PrintStream out) {
+        List<Job> toRemove = new ArrayList<>();
+        int total = bgJobs.size();
+        for (int i = 0; i < total; i++) {
+            Job job = bgJobs.get(i);
+            if (!job.process().isAlive()) {
+                char marker = (i == total - 1) ? '+' : (i == total - 2) ? '-' : ' ';
+                out.println("[" + job.num() + "]" + marker + "  "
+                    + String.format("%-24s", "Done")
+                    + job.command());
+                toRemove.add(job);
+            }
+        }
+        bgJobs.removeAll(toRemove);
     }
 
     /**
