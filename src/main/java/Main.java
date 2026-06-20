@@ -21,13 +21,16 @@ public class Main {
             List<String> tokens = parseArgs(input);
             if (tokens.isEmpty()) continue;
 
-            // Extract stdout redirection (> or 1>) from token list
+            // Extract stdout/stderr redirections from token list
             String stdoutFile = null;
+            String stderrFile = null;
             List<String> cmdTokens = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 String t = tokens.get(i);
                 if ((t.equals(">") || t.equals("1>")) && i + 1 < tokens.size()) {
                     stdoutFile = tokens.get(++i);
+                } else if (t.equals("2>") && i + 1 < tokens.size()) {
+                    stderrFile = tokens.get(++i);
                 } else {
                     cmdTokens.add(t);
                 }
@@ -36,12 +39,18 @@ public class Main {
             String cmd = cmdTokens.isEmpty() ? "" : cmdTokens.get(0);
             List<String> cmdArgs = cmdTokens.size() > 1 ? cmdTokens.subList(1, cmdTokens.size()) : List.of();
 
-            // Set up stdout redirection for builtins
+            // Set up stdout/stderr redirection for builtins
             PrintStream originalOut = System.out;
+            PrintStream originalErr = System.err;
             if (stdoutFile != null) {
                 File outFile = new File(stdoutFile);
                 if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
                 System.setOut(new PrintStream(outFile));
+            }
+            if (stderrFile != null) {
+                File errFile = new File(stderrFile);
+                if (!errFile.isAbsolute()) errFile = new File(currentDir, stderrFile);
+                System.setErr(new PrintStream(errFile));
             }
 
             try {
@@ -92,15 +101,22 @@ public class Main {
                         if (execPath != null) {
                             ProcessBuilder pb = new ProcessBuilder(cmdTokens);
                             pb.directory(new File(currentDir));
-                            // Redirect stdout to file if specified, else inherit
+                            // Configure stdout/stderr redirection
                             if (stdoutFile != null) {
                                 File outFile = new File(stdoutFile);
                                 if (!outFile.isAbsolute()) outFile = new File(currentDir, stdoutFile);
                                 pb.redirectOutput(outFile);
-                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                             } else {
-                                pb.inheritIO();
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
+                            if (stderrFile != null) {
+                                File errFile = new File(stderrFile);
+                                if (!errFile.isAbsolute()) errFile = new File(currentDir, stderrFile);
+                                pb.redirectError(errFile);
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             Process process = pb.start();
                             process.waitFor();
                         } else {
@@ -109,10 +125,14 @@ public class Main {
                     }
                 }
             } finally {
-                // Restore System.out if we redirected it
+                // Restore System.out/err if we redirected them
                 if (stdoutFile != null) {
                     System.out.flush();
                     System.setOut(originalOut);
+                }
+                if (stderrFile != null) {
+                    System.err.flush();
+                    System.setErr(originalErr);
                 }
             }
         }
